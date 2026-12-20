@@ -40,6 +40,10 @@ class Fail(Exception):
     pass
 
 
+class NotFound(Fail):
+    pass
+
+
 @dataclass
 class Doc:
     name: str
@@ -164,7 +168,11 @@ class Registry:
                 wait = random.uniform(0, min(60, 2**attempt))
             time.sleep(wait)
         if r.status_code == 404:
-            raise Fail(f"not in the registry: {path}")
+            raise NotFound(f"not in the registry: {path}")
+        if r.status_code == 429:
+            raise Fail(
+                "the Terraform registry is rate-limiting you (HTTP 429); cached pages still work, try again later"
+            )
         r.raise_for_status()
         return r.json()
 
@@ -332,7 +340,7 @@ def resolve(
     src = source or f"hashicorp/{name}"
     try:
         return Provider(src, reg.latest(src), None)
-    except Fail:
+    except NotFound:
         raise Fail(
             f"no lock file names {name} and {src} is not in the registry; pass --provider namespace/name"
         )
