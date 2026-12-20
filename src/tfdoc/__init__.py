@@ -111,7 +111,9 @@ def save(path: Path, text: str) -> None:
 
 def read_lock(path: Path) -> list[tuple[str, str]]:
     text = path.read_text()
-    return re.findall(r'provider "(?:[^/"]+/)?([^"]+)" \{\s*version\s*=\s*"([^"]+)"', text)
+    return re.findall(
+        r'provider "(?:[^/"]+/)?([^"]+)" \{\s*version\s*=\s*"([^"]+)"', text
+    )
 
 
 def find_locks(start: Path) -> list[Path]:
@@ -121,7 +123,11 @@ def find_locks(start: Path) -> list[Path]:
         if (d / ".jj").exists() or (d / ".git").exists():
             found = []
             for root, dirs, files in os.walk(d):
-                dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("node_modules", "target")]
+                dirs[:] = [
+                    x
+                    for x in dirs
+                    if not x.startswith(".") and x not in ("node_modules", "target")
+                ]
                 if LOCK in files:
                     found.append(Path(root) / LOCK)
             return sorted(found)
@@ -180,7 +186,10 @@ class Registry:
         return ids[0]
 
     def query(self, p: Provider, **filters) -> list[dict]:
-        params = {"filter[provider-version]": self.version_id(p), "filter[language]": "hcl"}
+        params = {
+            "filter[provider-version]": self.version_id(p),
+            "filter[language]": "hcl",
+        }
         params |= {f"filter[{k}]": v for k, v in filters.items()}
         return self.get("/v2/provider-docs", params)["data"]
 
@@ -192,13 +201,20 @@ class Registry:
         entries, first = [], 1
         with ThreadPoolExecutor(WORKERS) as pool:
             while True:
-                pages = list(pool.map(lambda n: self.query_page(p, n), range(first, first + WORKERS)))
+                pages = list(
+                    pool.map(
+                        lambda n: self.query_page(p, n), range(first, first + WORKERS)
+                    )
+                )
                 for page in pages:
                     entries += [{"id": e["id"], **e["attributes"]} for e in page]
                 if any(len(page) < PAGE for page in pages):
                     break
                 first += WORKERS
-        entries = [{k: e[k] for k in ("id", "category", "slug", "subcategory")} for e in entries]
+        entries = [
+            {k: e[k] for k in ("id", "category", "slug", "subcategory")}
+            for e in entries
+        ]
         save(path, json.dumps(entries))
         return entries
 
@@ -215,7 +231,9 @@ class Registry:
         path = self.dir(p) / entry["category"] / f"{entry['slug']}.md"
         if path.exists():
             return path.read_text()
-        content = self.get(f"/v2/provider-docs/{entry['id']}")["data"]["attributes"]["content"]
+        content = self.get(f"/v2/provider-docs/{entry['id']}")["data"]["attributes"][
+            "content"
+        ]
         save(path, content)
         return content
 
@@ -224,7 +242,11 @@ class Registry:
         if path.exists():
             return path.read_text()
         if (self.dir(p) / "index.json").exists():
-            hits = [e for e in self.index(p) if e["category"] == doc.category and e["slug"] == doc.slug]
+            hits = [
+                e
+                for e in self.index(p)
+                if e["category"] == doc.category and e["slug"] == doc.slug
+            ]
         else:
             hits = self.query(p, category=doc.category, slug=doc.slug)
         if not hits:
@@ -232,7 +254,9 @@ class Registry:
             near = difflib.get_close_matches(address_of(p.name, vars(doc)), known, n=5)
             hint = f"; did you mean {', '.join(near)}?" if near else ""
             raise Fail(f"{p.source} {p.version} has no {doc.category}/{doc.slug}{hint}")
-        return self.fetch(p, {"id": hits[0]["id"], "category": doc.category, "slug": doc.slug})
+        return self.fetch(
+            p, {"id": hits[0]["id"], "category": doc.category, "slug": doc.slug}
+        )
 
     def schemas(self, p: Provider) -> Path | None:
         """Split the local provider's schema into one file per type, once per version."""
@@ -252,7 +276,11 @@ class Registry:
             (t / "main.tf").write_text(
                 f'terraform {{\n  required_providers {{\n    {p.name} = {{ source = "{p.source}", version = "{p.version}" }}\n  }}\n}}\n'
             )
-            run = subprocess.run(["terraform", "providers", "schema", "-json"], cwd=t, capture_output=True)
+            run = subprocess.run(
+                ["terraform", "providers", "schema", "-json"],
+                cwd=t,
+                capture_output=True,
+            )
             if run.returncode != 0:
                 err.print(f"[yellow]tfdoc: no schema: {run.stderr.decode().strip()}[/]")
                 return None
@@ -273,19 +301,30 @@ class Registry:
         return json.loads(path.read_text()) if path.exists() else None
 
 
-def resolve(reg: Registry, name: str, version: str | None, source: str | None, lock: Path | None) -> Provider:
+def resolve(
+    reg: Registry, name: str, version: str | None, source: str | None, lock: Path | None
+) -> Provider:
     locks = [lock] if lock else find_locks(Path.cwd())
     pins: dict[tuple[str, str], list[Path]] = {}
     for path in locks:
         for src, ver in read_lock(path):
-            if (source and src == source) or (not source and src.split("/")[-1] == name):
+            if (source and src == source) or (
+                not source and src.split("/")[-1] == name
+            ):
                 pins.setdefault((src, ver), []).append(path)
     if version:
         same = [(src, paths[0]) for (src, ver), paths in pins.items() if ver == version]
-        src = same[0][0] if same else source or next((s for s, _ in pins), f"hashicorp/{name}")
+        src = (
+            same[0][0]
+            if same
+            else source or next((s for s, _ in pins), f"hashicorp/{name}")
+        )
         return Provider(src, version, same[0][1] if same else None, pinned=not same)
     if len(pins) > 1:
-        lines = "\n".join(f"  {src} {ver}: {', '.join(map(shown, paths))}" for (src, ver), paths in pins.items())
+        lines = "\n".join(
+            f"  {src} {ver}: {', '.join(map(shown, paths))}"
+            for (src, ver), paths in pins.items()
+        )
         raise Fail(f"lock files disagree on {name}; pass --lock or @version:\n{lines}")
     if pins:
         (src, ver), paths = next(iter(pins.items()))
@@ -294,7 +333,9 @@ def resolve(reg: Registry, name: str, version: str | None, source: str | None, l
     try:
         return Provider(src, reg.latest(src), None)
     except Fail:
-        raise Fail(f"no lock file names {name} and {src} is not in the registry; pass --provider namespace/name")
+        raise Fail(
+            f"no lock file names {name} and {src} is not in the registry; pass --provider namespace/name"
+        )
 
 
 def provider_spec(spec: str) -> tuple[str, str | None, str | None]:
@@ -309,7 +350,11 @@ def type_text(t) -> str:
         return t
     kind, inner = t
     if kind == "object":
-        return "object({" + ", ".join(f"{k}: {type_text(v)}" for k, v in inner.items()) + "})"
+        return (
+            "object({"
+            + ", ".join(f"{k}: {type_text(v)}" for k, v in inner.items())
+            + "})"
+        )
     if kind == "tuple":
         return "tuple([" + ", ".join(map(type_text, inner)) + "])"
     return f"{kind}({type_text(inner)})"
@@ -319,7 +364,11 @@ def schema_lines(block: dict, depth: int = 0) -> list[str]:
     pad = "  " * depth
     lines = []
     for name, a in sorted(block.get("attributes", {}).items()):
-        flags = " ".join(f for f in ("required", "optional", "computed", "sensitive", "deprecated") if a.get(f))
+        flags = " ".join(
+            f
+            for f in ("required", "optional", "computed", "sensitive", "deprecated")
+            if a.get(f)
+        )
         nested = a.get("nested_type")
         kind = f"{nested['nesting_mode']} object" if nested else type_text(a["type"])
         lines.append(f"{pad}{name}  {kind}  {flags}")
@@ -345,12 +394,18 @@ def show(markdown: str, plain: bool) -> None:
 
 def cmd_doc(reg: Registry, args) -> None:
     doc = parse_address(args.address)
-    name, version, source = provider_spec(args.provider) if args.provider else (doc.name, None, None)
+    name, version, source = (
+        provider_spec(args.provider) if args.provider else (doc.name, None, None)
+    )
     p = resolve(reg, name, doc.version or version, source, args.lock)
     body = re.sub(r"\A---\n.*?\n---\n+", "", reg.doc(p, doc), flags=re.S)
     text = f"`{p.source} {p.version}` · `{args.address}` · `{shown(p.lock, p.pinned)}`\n\n{body}"
     if (schema := reg.schema(p, doc)) is not None:
-        text += "\n\n## Local provider schema\n\n```text\n" + "\n".join(schema_lines(schema)) + "\n```\n"
+        text += (
+            "\n\n## Local provider schema\n\n```text\n"
+            + "\n".join(schema_lines(schema))
+            + "\n```\n"
+        )
     show(text, args.print or not sys.stdout.isatty())
 
 
@@ -369,39 +424,77 @@ def cmd_sync(reg: Registry, args) -> None:
     else:
         locks = [args.lock] if args.lock else find_locks(Path.cwd())
         if not locks:
-            raise Fail("no lock file found; name a provider, e.g. tfdoc sync hashicorp/aws@6.74.0")
+            raise Fail(
+                "no lock file found; name a provider, e.g. tfdoc sync hashicorp/aws@6.74.0"
+            )
         seen = {(src, ver): path for path in locks for src, ver in read_lock(path)}
         providers = [Provider(src, ver, path) for (src, ver), path in seen.items()]
     for p in providers:
         entries = reg.index(p)
-        todo = [e for e in entries if not (reg.dir(p) / e["category"] / f"{e['slug']}.md").exists()]
+        todo = [
+            e
+            for e in entries
+            if not (reg.dir(p) / e["category"] / f"{e['slug']}.md").exists()
+        ]
         with ThreadPoolExecutor(WORKERS) as pool:
             jobs = pool.map(lambda e: reg.fetch(p, e), todo)
-            for _ in track(jobs, total=len(todo), description=f"{p.source} {p.version}", console=err):
+            for _ in track(
+                jobs,
+                total=len(todo),
+                description=f"{p.source} {p.version}",
+                console=err,
+            ):
                 pass
         has_schema = reg.schemas(p) is not None
-        err.print(f"{p.source} {p.version}: {len(entries)} pages, schema {'yes' if has_schema else 'no'} · {reg.dir(p)}")
+        err.print(
+            f"{p.source} {p.version}: {len(entries)} pages, schema {'yes' if has_schema else 'no'} · {reg.dir(p)}"
+        )
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(prog="tfdoc", description="Terraform provider docs for the versions you pin.")
-    parser.add_argument("--lock", type=Path, help="lock file, or the folder that holds it")
+    parser = argparse.ArgumentParser(
+        prog="tfdoc", description="Terraform provider docs for the versions you pin."
+    )
+    parser.add_argument(
+        "--lock", type=Path, help="lock file, or the folder that holds it"
+    )
     sub = parser.add_subparsers(dest="cmd")
     ls = sub.add_parser("ls", help="list every address of a provider")
-    ls.add_argument("provider_spec", metavar="PROVIDER", help="aws, aws@6.74.0, or hashicorp/aws")
+    ls.add_argument(
+        "provider_spec", metavar="PROVIDER", help="aws, aws@6.74.0, or hashicorp/aws"
+    )
     ls.add_argument("filter", nargs="?", help="keep addresses that contain this text")
-    sync = sub.add_parser("sync", help="download every page of the locked (or named) providers")
+    sync = sub.add_parser(
+        "sync", help="download every page of the locked (or named) providers"
+    )
     sync.add_argument("providers", nargs="*", metavar="PROVIDER")
     for p in (ls, sync):
         p.add_argument("--lock", type=Path, default=argparse.SUPPRESS)
 
     argv = sys.argv[1:]
-    if argv and argv[0] not in ("ls", "sync", "-h", "--help") and not argv[0].startswith("--lock"):
-        doc = argparse.ArgumentParser(prog="tfdoc", description="Show the docs page for one address.")
-        doc.add_argument("address", help="resource.aws_instance, data.aws_ami@6.72.0, provider::aws::arn_parse, ...")
-        doc.add_argument("--lock", type=Path, help="lock file, or the folder that holds it")
-        doc.add_argument("--provider", help="namespace/name[@version], when no lock file names it")
-        doc.add_argument("--print", action="store_true", help="print plain markdown (default when not a terminal)")
+    if (
+        argv
+        and argv[0] not in ("ls", "sync", "-h", "--help")
+        and not argv[0].startswith("--lock")
+    ):
+        doc = argparse.ArgumentParser(
+            prog="tfdoc", description="Show the docs page for one address."
+        )
+        doc.add_argument(
+            "address",
+            help="resource.aws_instance, data.aws_ami@6.72.0, provider::aws::arn_parse, ...",
+        )
+        doc.add_argument(
+            "--lock", type=Path, help="lock file, or the folder that holds it"
+        )
+        doc.add_argument(
+            "--provider", help="namespace/name[@version], when no lock file names it"
+        )
+        doc.add_argument(
+            "--print",
+            action="store_true",
+            help="print plain markdown (default when not a terminal)",
+        )
         args = doc.parse_args(argv)
         run = cmd_doc
     else:
