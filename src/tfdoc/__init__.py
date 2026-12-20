@@ -419,3 +419,7 @@ def main() -> None:
     except Fail as e:
         err.print(f"tfdoc: {e}", style="red", highlight=False)
         sys.exit(1)
+    except BrokenPipeError:
+        # the reader closed the pipe early, e.g. `| head`; stop Python's flush at exit from failing too
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(141)
