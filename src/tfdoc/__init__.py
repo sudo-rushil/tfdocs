@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
-import httpx
+import httpx2
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.progress import track
@@ -139,12 +139,12 @@ def shown(path: Path | None, pinned: bool = False) -> str:
 
 class Registry:
     def __init__(self) -> None:
-        self.http = httpx.Client(
+        self.http = httpx2.Client(
             base_url=REGISTRY,
             timeout=30,
             follow_redirects=True,
             headers={"user-agent": "tfdoc"},
-            transport=httpx.HTTPTransport(retries=3),
+            transport=httpx2.HTTPTransport(retries=3),
         )
 
     def get(self, path: str, params: dict | None = None) -> dict:
