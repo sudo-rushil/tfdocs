@@ -1,0 +1,20 @@
+[project]
+name = "tfdoc"
+version = "0.1.0"
+description = "Terraform provider docs for the exact versions in your lock file, in the terminal."
+readme = "README.md"
+authors = [
+    { name = "Rushil Mallarapu", email = "rushil.mallarapu@pm.me" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "httpx==0.29.0",
+    "rich==15.0.0",
+]
+
+[project.scripts]
+tfdoc = "tfdoc:main"
+
+[build-system]
+requires = ["uv_build==0.13.9"]
+build-backend = "uv_build"
