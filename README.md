@@ -3,7 +3,7 @@
 tfdoc shows the Terraform registry docs and schema for the exact provider versions in your `.terraform.lock.hcl`, in the terminal.
 
 ```sh
-$ uv tool install tfdoc
+$ uv tool install git+https://github.com/sudo-rushil/tfdocs
 
 $ tfdoc resource.aws_eks_node_group      # docs for the version your lock file pins
 $ tfdoc data.aws_iam_policy_document@6.72.0
