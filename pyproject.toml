@@ -7,6 +7,8 @@ authors = [
     { name = "Rushil Mallarapu", email = "rushil.mallarapu@pm.me" }
 ]
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
     "httpx2==2.18.1",
     "rich==15.0.0",
